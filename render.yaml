@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: dellivery-ndr-rescue
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: EVAL_HOOKS
+        value: "1"
+      - key: TMS_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

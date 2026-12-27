@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dellivery NDR Desk</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header>
+    <b>Dellivery NDR Desk</b>
+    <nav id="nav">
+      <button data-view="live" class="on">Live queue</button>
+      <button data-view="reports">Reports</button>
+      <button data-view="brands">Brand settings</button>
+    </nav>
+    <span class="sync" id="sync"></span>
+  </header>
+
+  <main id="live">
+    <section class="kpis" id="kpis"></section>
+    <div class="toolbar">
+      <input id="q" type="search" placeholder="Search AWB, brand or city">
+      <select id="status"><option value="">All statuses</option><option value="open">Open</option><option value="handoff">Needs desk</option><option value="takeover">Desk handling</option><option value="pending_write">Write pending</option><option value="resolved">Resolved</option><option value="closed">Closed</option><option value="opted_out">Opted out</option></select>
+      <select id="reason"><option value="">All reasons</option><option value="CUSTOMER_NOT_REACHABLE">Not reachable</option><option value="ADDRESS_ISSUE">Address issue</option><option value="CUSTOMER_REFUSED">Refused</option><option value="FUTURE_DELIVERY_REQUESTED">Asked for later</option><option value="COD_NOT_READY">Cash not ready</option></select>
+      <select id="lang"><option value="">All languages</option><option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">Hindi</option><option value="ta">Tamil</option></select>
+      <select id="brand"><option value="">All brands</option></select>
+      <span class="right">
+        <select id="demoReason" aria-label="Test failure reason"><option value="CUSTOMER_NOT_REACHABLE">Not reachable</option><option value="ADDRESS_ISSUE">Address issue</option><option value="CUSTOMER_REFUSED">Refused</option><option value="FUTURE_DELIVERY_REQUESTED">Asked for later</option><option value="COD_NOT_READY">Cash not ready</option></select>
+        <select id="demoLang" aria-label="Test language"><option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">Hindi</option><option value="ta">Tamil</option></select>
+        <button id="demo" class="primary">Create test NDR</button>
+        <button id="syncNow">Sync TMS</button>
+      </span>
+    </div>
+    <div class="split">
+      <div class="panel">
+        <table>
+          <thead><tr><th>AWB</th><th>Brand</th><th>Reason</th><th>City</th><th>Lang</th><th>Status</th><th>Last message</th><th>Updated</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden>No conversations match. Sync the TMS or create a test NDR.</div>
+      </div>
+      <div class="panel" id="detail"><div class="empty">Select a shipment to see its conversation and timeline.</div></div>
+    </div>
+  </main>
+
+  <main id="reports" class="page" hidden></main>
+
+  <main id="brands" class="page" hidden>
+    <h3>Brand settings</h3>
+    <p class="muted">Set tone (friendly or formal), allowed actions (reattempt, address, prepaid, rto) and languages (en, hinglish, hi, ta). A brand inherits anything it does not override from "default".</p>
+    <textarea id="brandJson" class="mono"></textarea>
+    <p><button id="saveBrands" class="primary">Save settings</button></p>
+  </main>
+
+  <div id="toast" role="status" hidden></div>
+  <script src="/console.js"></script>
+</body>
+</html>
