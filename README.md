@@ -13,6 +13,25 @@ An agent that reaches customers after a failed cash-on-delivery attempt, fixes t
 
 The free host may take a short while to respond after being idle.
 
+## Results from the live app
+**Ops console:** live queue, metrics and the conversation for one shipment. The queue also shows reminders sent in English, Hindi and Tamil to customers who had not replied.
+
+![Ops console with live queue and metrics](docs/screenshots/console.png)
+
+**Customer chat in Hindi:** a refused order. The agent checks before returning the parcel, then confirms once the customer agrees.
+
+<img src="docs/screenshots/chat-hindi.png" alt="Customer chat in Hindi confirming a return" width="420">
+
+**Customer chat in English:** day, time slot and an explicit Yes before anything is booked. A second Yes does not book again.
+
+<img src="docs/screenshots/chat-english.png" alt="Customer chat booking a re-delivery after confirmation" width="420">
+
+**Timeline:** every step is recorded. Here the rules did not recognise a reply, the model classified it as unclear, and the agent steered the customer back to the delivery.
+
+![Shipment timeline showing the model fallback and redirect](docs/screenshots/timeline.png)
+
+These screenshots come from test shipments in the TMS sandbox, not real customers.
+
 ## What it does
 - Reads NDRs from the TMS by polling every page, with a webhook as a speed-up.
 - Opens a conversation suited to each failure reason, in English, Hinglish, Hindi or Tamil.

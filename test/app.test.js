@@ -217,3 +217,30 @@ test('text that may hold an address is never sent to the model', async () => {
   config.geminiApiKey = '';
   assert.equal(called, false);
 });
+
+test('a time the customer rules out is never booked', async () => {
+  const rejected = [
+    "tomorrow evening it's not possible can we postponed",
+    'kal shaam ko nahi ho payega',
+    'कल शाम को नहीं हो पाएगा',
+    'நாளை மாலை முடியாது',
+    'I am busy tomorrow evening',
+  ];
+  for (const [k, text] of rejected.entries()) {
+    const { conv, replies } = await chat(31 + k, [text, 'yes']);
+    assert.equal(writes(`A${31 + k}`).length, 0, text);
+    assert.equal(conv.stage, 'collecting', text);
+    assert.ok(replies[0].length, text);
+  }
+  await chat(40, ["I can't do tomorrow, day after tomorrow morning", 'yes']);
+  assert.equal(writes('A40')[0].body.date, '2026-12-30');
+});
+
+test('a complaint after booking goes to the desk and the rescue still counts', async () => {
+  const { metrics } = await import('../src/metrics.js');
+  const { conv, replies } = await chat(41, ['tomorrow evening', 'yes', 'can i have a call as i have a issue']);
+  assert.equal(conv.status, 'handoff');
+  assert.match(replies[2][0].text, /delivery team/);
+  assert.equal(writes('A41').length, 1);
+  assert.equal(metrics([conv]).rescued, 1);
+});
