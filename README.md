@@ -115,4 +115,3 @@ data/     sample NDR events for the mock TMS
 | Claude (Anthropic) | Wrote the application code, tests and documents from the client brief and pilot pack |
 | Gemini, at run time | Classifies messages the rules do not understand; never writes replies |
 
-My part: ran it locally and against the TMS sandbox, deployed it, and tested the live app.
