@@ -131,6 +131,7 @@ data/     sample NDR events for the mock TMS
 ## AI usage log
 | Tool | Used for |
 |---|---|
-| Claude (Anthropic) | Wrote the application code, tests and documents from the client brief and pilot pack |
+| Claude (Anthropic) | took help for the application code, tests and documents from the client brief and pilot pack |
 | Gemini, at run time | Classifies messages the rules do not understand; never writes replies |
+| Chatgpt | For planning the architecture , test cases , approach |
 
