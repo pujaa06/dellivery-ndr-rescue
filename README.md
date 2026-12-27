@@ -1,82 +1,118 @@
 # Dellivery NDR Rescue
 
-An agent that reaches customers after a failed delivery, on a WhatsApp-style chat in English, Hinglish, Hindi or Tamil, fixes the problem and writes the result back to the TMS. Node 20+, no third-party packages.
+An agent that reaches customers after a failed cash-on-delivery attempt, fixes the problem over a WhatsApp-style chat in their language, and writes the result back to the transport management system (TMS).
+
+**Live app:** https://dellivery-ndr-rescue-t6vz.onrender.com
+**Test login:** none needed. The ops console and customer chat open without a password.
+**Documents:** [Discovery note](docs/discovery.md) · [Architecture](ARCHITECTURE.md)
+
+## Try it in two minutes
+1. Open the live app. Pick a failure reason and language, then press **Create test NDR**.
+2. Press **Open customer chat** and reply as the customer: `tomorrow evening`, then `yes`.
+3. Back in the console, open **Timeline** and **Decision receipt** for that shipment.
+
+The free host may take a short while to respond after being idle.
+
+## What it does
+- Reads NDRs from the TMS by polling every page, with a webhook as a speed-up.
+- Opens a conversation suited to each failure reason, in English, Hinglish, Hindi or Tamil.
+- Collects a new delivery slot, a corrected address with pincode and landmark, a switch to prepaid, or a return.
+- Reads the details back and writes to the TMS only after the customer confirms.
+- Gives the ops desk a live queue, filters, takeover, timelines, reports and per-brand settings.
+
+## Requirements and status
+| ID | Requirement | Status | Code |
+|---|---|---|---|
+| M1 | Discovery note | Done | `docs/discovery.md` |
+| M2 | Retries, backoff, rate limit, pagination, idempotent writes | Done | `src/tms.js` |
+| M3 | Conversation agent, reminder, polite close | Done | `src/agent.js`, `src/nlu.js`, `src/address.js`, `src/dates.js` |
+| M4 | TMS write-back and per-shipment timeline | Done | `src/agent.js` |
+| M5 | Ops console with takeover and metrics | Done | `public/`, `src/metrics.js` |
+| M6 | PII masking, no promises, STOP | Done | `src/mask.js`, `src/llm.js`, `src/messages.js` |
+| G1 | Eval harness and cost per rescue | Done | `eval/run.js`, `src/metrics.js` |
+| G2 | Per-brand tone, actions, languages | Done; tone changes the English and Hinglish greeting only | `config/brands.json` |
+| Bonus | Pincode serviceability check | Done | `src/tms.js`, `src/agent.js` |
+| Bonus | Hindi and Tamil script replies | Done | `src/messages.js` |
+| Bonus | Outbound voice call | Browser simulation: the open chat page rings and speaks. No telephone network | `public/chat.js` |
+| Extra | Decision receipt | Done | `src/receipt.js` |
+
+**Decision receipt:** for any shipment, one tab shows what the customer wrote, what the agent understood, what was sent to the TMS with which idempotency key, and four checks. It can be copied as an incident report.
+
+## Automated test endpoints
+Enabled with `EVAL_HOOKS=1`.
+
+| Method and path | Body | Returns |
+|---|---|---|
+| `POST /api/eval/conversations` | `{"awb", "tms_api_key"}` | `{"conversation_id", "messages": [{"text"}]}` |
+| `POST /api/eval/conversations/{id}/messages` | `{"text"}` | `{"messages": [{"text"}]}`, after any write-back attempt |
+
+## Reliability and safety
+- Each write carries an `Idempotency-Key` that stays the same across retries, so a lost response does not book twice.
+- A second, different re-attempt for the same failed delivery goes to the desk.
+- If the TMS stays unavailable, the write is held as pending and the customer is not told it is done.
+- The client stays under the limit of 30 requests a minute per key.
+- Replies are fixed templates, so the agent cannot offer a refund or discount.
+- Phone numbers are masked, and messages that look like an address are not sent to the model.
+- `STOP` opts the customer out and is written to the TMS.
+- Complaints and call requests after a booking go to the desk.
+
+## Testing
+```
+npm test       # 20 tests, against a mock TMS
+npm run eval   # the 300 sample conversations
+```
+The eval scores **300/300 with no duplicate writes** against a mock TMS that fails 15% of requests and loses 20% of write responses, with the model switched off. The rules were tuned on these samples, so this is a regression check, not a prediction of live accuracy.
+
+## Cost per rescued shipment
+Model token cost plus an assumed INR 0.15 messaging charge for each contacted shipment, divided by rescued shipments. The eval run comes to about INR 0.25. A live console with many unanswered chats shows more. Replace the assumed charge with the actual WhatsApp rate before using the figure.
+
+## Setup
+Requires Node.js 20 or later. There are no third-party packages.
 
 ```
-TMS (poll + webhook) -> orchestrator (src/agent.js) -> web chat / voice (public/chat.*)
-        ^                        |
-        +---- idempotent writes -+-> ops console (public/index.html)
+git clone https://github.com/pujaa06/dellivery-ndr-rescue.git
+cd dellivery-ndr-rescue
+npm start            # http://localhost:3000, against the TMS sandbox
+```
+To run offline, start `npm run mock` in one terminal, then start the app with `TMS_BASE_URL=http://127.0.0.1:4000`.
+
+### Environment variables
+Set these in the shell or the host's settings. [.env.example](.env.example) lists the common ones; the app does not load a `.env` file.
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `TMS_API_KEY` | Sandbox key for the console | a new one is created at each start |
+| `EVAL_HOOKS` | `1` enables the test endpoints | off |
+| `GEMINI_API_KEY` | Model for messages the rules do not understand | off |
+| `GEMINI_MODEL` | Model name | `gemini-3.5-flash-lite` |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Keeps state across restarts | local file |
+| `OPS_PASSWORD` | Protects the console | none |
+| `AUTO_OUTREACH_LIMIT` | Shipments messaged automatically | 60 |
+| `REMINDER_MINUTES` | Wait before the reminder, and again before desk handoff | 30 |
+| `POLL_SECONDS` | How often NDRs are polled | 300 |
+
+## Project layout
+```
+src/      server, agent, TMS client, language rules, safety, storage
+public/   ops console and customer chat
+config/   brand settings
+docs/     discovery note
+eval/     sample conversations and eval harness
+test/     automated tests and mock TMS
+scripts/  TMS response probe
+data/     sample NDR events for the mock TMS
 ```
 
-**Live link:** add after deploying.
-**Test logins:** none needed. The console and chat open without a password.
-**Design:** see [ARCHITECTURE.md](ARCHITECTURE.md) and [docs/discovery.md](docs/discovery.md).
-
-## Try it
-1. Open the live link, choose a reason and language, and press **Create test NDR**.
-2. Press **Open customer chat** and reply as the customer, for example "tomorrow evening", then "yes".
-3. Back in the console, read the **Timeline** and **Decision receipt** tabs.
-
-## Feature status
-| Feature | Status |
-|---|---|
-| M1 to M6 | Built; covered by local tests against a mock TMS |
-| G1 eval harness and cost, G2 brand config | Built. Tone changes the English and Hinglish greeting only |
-| Pincode serviceability check, Hindi and Tamil script replies | Built |
-| Outbound voice call | Simulated in the browser: the open chat page rings and speaks. No telephone network |
-| Real WhatsApp, payment collection | Not built |
+## Known limits
+- One server process with snapshot storage; production needs a database.
+- TMS keys sent to the test endpoints are held in memory only, so those conversations cannot write after a restart.
+- No real WhatsApp or telephony. Speech recognition for the voice call needs a browser that supports it.
+- The console is open for review. Set `OPS_PASSWORD` before using real customer data.
 
 ## AI usage log
 | Tool | Used for |
 |---|---|
 | Claude (Anthropic) | Wrote the application code, tests and documents from the client brief and pilot pack |
-| Gemini (optional, at run time) | Labels customer messages the rules do not understand; never writes replies |
+| Gemini, at run time | Classifies messages the rules do not understand; never writes replies |
 
-## Run locally
-```
-npm run mock                                   # terminal 1: flaky mock TMS on :4000
-TMS_BASE_URL=http://127.0.0.1:4000 npm start   # terminal 2: http://localhost:3000
-npm test
-npm run eval                                   # 300 sample conversations
-node scripts/probe.js                          # check the real sandbox's response shapes
-```
-
-## Environment
-| Variable | Purpose |
-|---|---|
-| `TMS_API_KEY` | Sandbox key for the console. Created automatically if empty (a new one each restart) |
-| `EVAL_HOOKS=1` | Enables `/api/eval/...` |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional model fallback (default `gemini-3.5-flash-lite`) |
-| `UPSTASH_REDIS_REST_URL`, `_TOKEN` | Optional: keeps state across redeploys |
-| `OPS_PASSWORD` | Optional console password |
-| `AUTO_OUTREACH_LIMIT` | NDRs messaged automatically (default 60) |
-| `REMINDER_MINUTES` | Reminder delay, then same again before desk handoff (default 30) |
-| `POLL_SECONDS` | NDR polling interval (default 300) |
-| `SYNC_PAGE_DELAY_MS` | Pause between TMS pages during sync (default 4000) |
-
-## Where each requirement lives
-| Item | Code |
-|---|---|
-| M1 discovery | `docs/discovery.md` |
-| M2 TMS client | `src/tms.js` |
-| M3 agent | `src/agent.js`, `src/nlu.js`, `src/address.js`, `src/dates.js`, `src/messages.js` |
-| M4 write-back, timeline | `Agent.writeBack`, `Agent.event` |
-| M5 console | `public/`, `src/metrics.js` |
-| M6 safety | `src/mask.js`, `PROMISE` check in `src/server.js`, templates |
-| G1 eval, cost | `eval/run.js`, `src/metrics.js` |
-| G2 brand config | `config/brands.json`, "Brand settings" tab |
-| Bonus: pincode check | `TmsClient.checkPincode`, `Agent.collectAddress` |
-| Bonus: Hindi and Tamil script | `src/messages.js` |
-| Extra: decision receipt | `src/receipt.js`, console tab "Decision receipt" |
-| Bonus: voice call (browser) | `Agent.queueCall`, `public/chat.js` |
-
-## Eval result
-`npm run eval` scores 300/300 with no duplicate writes, against a mock TMS that fails 15% of requests and loses 20% of write responses. The rules were tuned on these samples, so treat this as a regression check, not as expected live accuracy. The model is switched off in the eval.
-
-## Cost per rescued shipment
-Model tokens at configurable prices plus an assumed INR 0.15 messaging charge per contacted shipment (`MESSAGING_INR_PER_CONVERSATION`), divided by rescued shipments. Replace the assumption with the actual WhatsApp rate before quoting it to finance.
-
-## Known limits
-- Single server process; state is a snapshot, not a database.
-- TMS keys sent to the eval hooks are kept in memory only, so those conversations cannot write after a restart.
-- The voice call uses the browser's speech features; recognition works in Chrome and Edge.
+My part: ran it locally and against the TMS sandbox, deployed it, and tested the live app.

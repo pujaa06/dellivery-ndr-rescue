@@ -14,7 +14,7 @@ export function metrics(conversations) {
   const all = [...conversations];
   const contacted = all.filter((c) => c.contactedAt);
   const replied = contacted.filter((c) => c.repliedAt);
-  const resolved = contacted.filter((c) => c.status === 'resolved');
+  const resolved = contacted.filter((c) => c.resolvedAt);
   const rescued = resolved.filter((c) => RESCUED.includes(c.outcome));
   const minutes = resolved.map((c) => (Date.parse(c.resolvedAt) - Date.parse(c.contactedAt)) / 60000);
 

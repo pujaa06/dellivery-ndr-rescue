@@ -50,9 +50,17 @@ const HUMAN = /\b(agent|human|person|customer care|call me|talk to)\b|इंस�
 
 const WANTS_DELIVERY = /\b(want it|deliver|send it|chahiye|bhej do|aa jao|come)\b|चाहिए|भेज|வேண்டும்|அனுப்புங்கள்|வாருங்கள்/i;
 
+// "Tomorrow is not possible" must not book tomorrow.
+const CANNOT =
+  /not possible|can'?t\b|can’t|cannot|won'?t\b|won’t|not (available|free|today|tomorrow)|(don'?t|don’t|do not) (come|deliver|send)|\bbusy\b|(kal|aaj|parso) (ko )?nahi\b|nahi (ho ?(ga|paa?yega|sakta)|aa sak)|mumkin nahi|(कल|आज|परसों) (को )?नहीं|नहीं हो (पाएगा|सकता)|संभव नहीं|முடியாது|வேண்டாம் (இன்று|நாளை)/i;
+const POSTPONE = /postpone|re-?schedule|\blater\b|some other (day|time)|another (day|time)|baad mein|बाद में|பிறகு/i;
+const CLAUSES = /[,.;!?।]+|\bbut\b|\binstead\b|\bcan (?:we|you)\b|\blekin\b|\bmagar\b|लेकिन|ஆனால்/i;
+
 export function analyze(raw, today) {
   const text = String(raw || '').normalize('NFC').trim();
   const address = extractAddress(text);
+  // Read the date and time only from the parts the customer did not rule out.
+  const usable = text.split(CLAUSES).filter((c) => !CANNOT.test(c)).join(', ');
   return {
     text,
     language: detectLanguage(address.line1 ? text.replace(address.line1, '') : text),
@@ -66,8 +74,10 @@ export function analyze(raw, today) {
     no: NO.test(text),
     wantsHuman: HUMAN.test(text),
     wantsDelivery: WANTS_DELIVERY.test(text),
-    date: parseDate(text, today),
-    slot: parseSlot(text),
+    date: parseDate(usable, today),
+    slot: parseSlot(usable),
+    cannot: CANNOT.test(text),
+    postpone: POSTPONE.test(text),
     address,
   };
 }

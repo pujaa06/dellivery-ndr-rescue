@@ -11,6 +11,8 @@ import { classify } from './llm.js';
 import { understood } from './receipt.js';
 import { maskPhone, maskName, log } from './mask.js';
 
+const NEEDS_HELP = /complain|\bissue\b|problem|damaged|broken|\bcall\b|शिकायत|समस्या|कॉल|புகார்|பிரச்ச|அழைப்பு/i;
+
 export class Agent {
   constructor({ store, clientFor, clock = () => new Date(), classifier = classify }) {
     this.store = store;
@@ -152,7 +154,9 @@ export class Agent {
       const wantsChange = n.date || n.slot || n.refusal || n.prepaid || n.address.line1;
       if (conv.status === 'resolved' && wantsChange && !n.yes) return this.escalate(conv, 'change requested after write-back');
       if (conv.status === 'closed' && wantsChange) conv.status = 'open'; // customer came back
-      else return void this.send(conv, 'closed');
+      else if (conv.status !== 'handoff' && (n.wantsHuman || NEEDS_HELP.test(text))) {
+        return this.escalate(conv, 'complaint or call request after the delivery was settled');
+      } else return void this.send(conv, 'closed');
     }
 
     if (n.discountAsk) {
@@ -166,6 +170,14 @@ export class Agent {
     const waitingLandmark = conv.draft.asked === 'landmark' && !n.date && !n.refusal && !n.offTopic && !n.abusive && !n.address.pincode;
     const hasAddress = Boolean(n.address.line1 || n.address.pincode || waitingLandmark || (conv.draft.action === 'address' && n.address.landmark));
     const actionable = hasAddress || n.prepaid || n.refusal || n.date || n.slot;
+
+    // They ruled out a time, or asked to postpone, without giving a new one: ask, never guess.
+    if ((n.cannot || n.postpone) && !n.date && !n.slot && !hasAddress && !n.refusal && !n.prepaid && !n.abusive) {
+      if (conv.draft.action !== 'address') conv.draft = {};
+      else conv.draft.date = conv.draft.slot = null;
+      conv.stage = 'collecting';
+      return void this.send(conv, 'ask_date');
+    }
 
     if (conv.stage === 'confirming') {
       const changes =
